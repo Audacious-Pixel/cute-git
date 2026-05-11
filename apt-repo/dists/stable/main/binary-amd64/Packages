@@ -1,0 +1,16 @@
+Package: cute-git
+Version: 0.1.0
+Architecture: amd64
+Architecture-Variant: amd64v1
+Maintainer: Audacious Pixel <audacious-pixel@users.noreply.github.com>
+Installed-Size: 4032
+Filename: pool/amd64/cute-git_0.1.0_amd64.deb
+Size: 1594934
+MD5sum: 4284cb5f5a9a5af45ef3f6b3af1217ff
+SHA1: 7be51e461db2db3bbf9aee2f306a14e8eda3f32f
+SHA256: 563a9333f2394ba6a71fff9922b1bbac498e378f7c3a472ed67727522c7ba689
+Section: utils
+Priority: optional
+Homepage: https://github.com/Audacious-Pixel/cute-git
+Description: A cute terminal UI for your daily git workflow
+

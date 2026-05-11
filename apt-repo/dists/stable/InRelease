@@ -1,0 +1,48 @@
+-----BEGIN PGP SIGNED MESSAGE-----
+Hash: SHA512
+
+Origin: Audacious Pixel
+Label: cute-git
+Suite: stable
+Codename: stable
+Architectures: amd64 arm64
+Components: main
+Date: Mon, 11 May 2026 18:46:20 +0000
+MD5Sum:
+ b5eeb5aa7362bbf2ba2f52459e17e6ff              153 Release
+ 8d3da6c76ec9ed19c819fb6d11a19f03              545 main/binary-amd64/Packages
+ 58cfcc3e8e443475e228b5fbdbf0ea06              399 main/binary-amd64/Packages.gz
+ 300fbb51351ab45bb6d35a62d14aab68              515 main/binary-arm64/Packages
+ 6fed26625ed38544b5eae10fa7a40e4a              388 main/binary-arm64/Packages.gz
+SHA1:
+ 1e7e6cd7d4435f76d9ec6a2fa8d5e1f337e1e19a              153 Release
+ 80c0d83b8634fcddb82b6284c3df9d1a18cb48dd              545 main/binary-amd64/Packages
+ e73e0a6f9138b384852af520d5795b7b12e88e8b              399 main/binary-amd64/Packages.gz
+ 4864e9748d5207870947518deac7a37ad495ab11              515 main/binary-arm64/Packages
+ 5e66a6383ff986f48d9da0e321ca481255be1707              388 main/binary-arm64/Packages.gz
+SHA256:
+ ee53fefe262c57715e551736f1dd0cd75d7ae1f8f7691fc259630b869a3ae058              153 Release
+ 681adc594c7ceb6fe84504b220e5e321fcab9ad170e0498569c81961531e0e4e              545 main/binary-amd64/Packages
+ faf6125d84ec2fd14c6bc38ca9dcaf096b41a6901d10d8c799c548f1e7d442ac              399 main/binary-amd64/Packages.gz
+ 0d2fa9bdca42cd8afd71b3caf4dada6ff27224cbbe884cfec88cbf32eaefde92              515 main/binary-arm64/Packages
+ ef50522bb138c991e93ba041552bd105eef05b23251a3d50840cf122334ff5a7              388 main/binary-arm64/Packages.gz
+SHA512:
+ 05564f725ce2773cd0020dace03edd8667b6c756fc4498003d2338a0705b65868ba8282e42cb29deff73e9e3075622e284fc45cd35a018ee153e2905697d2a03              153 Release
+ ccf63d75474a8cace06ec6ed4b144ceba0b87d0f27936c3b2736a7df221682afb44055d9d220ebd3179e934288bc4842b9d16246b6f2fb32320c398936158627              545 main/binary-amd64/Packages
+ 22d5921fc3dc037073fdf10ddda3f2ee05da2579c945a25af19efc9bc1fe838c16fc418e6156e096dddccdaf96699756ee719f53bd425c77acee5bf73c5120eb              399 main/binary-amd64/Packages.gz
+ b04059211d3edc1c7a4cc166d02dd31822abaf8e406832d7ffbe16bf9eb1b039300d86906807f612022b44bdbb69b06d736bfbe44b3fb920958d475c3ef21c03              515 main/binary-arm64/Packages
+ b0ec67e9c1a3eb1aed6d9ef782ff95fc2350f18d9c1fe845fac3a1bedf7c828cd7d9200cccbe80bb376d0b6e2a4060e9a12b1a17d5241622a1255c4c35a4879e              388 main/binary-arm64/Packages.gz
+-----BEGIN PGP SIGNATURE-----
+
+iQHLBAEBCgA1FiEEGce2CT1BNT2DY6D5pEOw65HlK74FAmoCJEMXHGFwdEBhdWRh
+Y2lvdXNwaXhlbC5jb20ACgkQpEOw65HlK7727gv/WyJhYdfQQxiEEZqbwJ7bZYdX
+AnziEcMStNt6fH2DTlWa02U6kvNxnsc+BxodMhi3SoAUxk/ZY0nfl4RDTFihLHrc
+wm//L8f3mZkuH1QLirKgpQ9Lp3dTbalJnZriV+Fcn2WaiFDdvIw0+rXjGcDfF7Ho
+GxXRL3/CX6LASCRub31fO+ZBSx6PQTRcMofWeWdiiO1y94lSApPMTLRjMedXUSc0
+QMmDQaSBHARBJ3nRU90kdqaxjhxegN48qTcAxBdL9woTfHQz1icS7yjxkTb19gCA
+R4nXZyzlHUxsA/cxPiu/LOLHZQ8m2MhZB2Wii43E2Eh+nmFqxKo5YGh15jynNPkD
+V9Fr+EIHH5Zj/TzchGQ3CK6k2c3WxnPWOREZwpBgQnMbN9J6RzGqtbxzY0K87gvt
+vfQ6KqJ9NQamYCr5kwaWCL5r/u5ciKJf0oIuaxFaEYECFhpq90rv+9pJM2qMSnC3
+Wl3eWHpHwHMxFQreUpgM9uhMiAkBRWaDFR2sqHzr
+=zHfS
+-----END PGP SIGNATURE-----
