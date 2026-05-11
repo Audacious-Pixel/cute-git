@@ -1,0 +1,94 @@
+version: 2
+
+project_name: cute-git
+
+before:
+  hooks:
+    - go mod tidy
+
+builds:
+  - id: cute-git
+    binary: cute-git
+    main: ./
+    env:
+      - CGO_ENABLED=0
+    goos:
+      - linux
+      - darwin
+    goarch:
+      - amd64
+      - arm64
+    flags:
+      - -trimpath
+    ldflags:
+      - -s -w
+
+archives:
+  - id: cute-git
+    name_template: >-
+      {{ .ProjectName }}_{{ .Version }}_{{ .Os }}_
+      {{- if eq .Arch "amd64" }}x86_64
+      {{- else if eq .Arch "386" }}i386
+      {{- else }}{{ .Arch }}{{ end }}
+    formats: [tar.gz]
+    files:
+      - LICENSE*
+      - README*
+      - INSTALL*
+
+nfpms:
+  - id: cute-git
+    package_name: cute-git
+    vendor: Audacious Pixel
+    homepage: https://github.com/Audacious-Pixel/cute-git
+    maintainer: Audacious Pixel <audacious-pixel@users.noreply.github.com>
+    description: A cute terminal UI for your daily git workflow
+    license: MIT
+    formats:
+      - deb
+      - rpm
+    bindir: /usr/local/bin
+    section: utils
+    priority: optional
+    file_name_template: >-
+      {{ .PackageName }}_{{ .Version }}_{{ .Arch }}
+
+checksum:
+  name_template: 'checksums.txt'
+
+snapshot:
+  version_template: "{{ incpatch .Version }}-next"
+
+changelog:
+  sort: asc
+  use: github
+  filters:
+    exclude:
+      - "^docs:"
+      - "^test:"
+      - "^chore:"
+      - "Merge pull request"
+      - "Merge branch"
+  groups:
+    - title: Features
+      regexp: '^.*?feat(\([[:word:]]+\))??!?:.+$'
+      order: 0
+    - title: Bug fixes
+      regexp: '^.*?fix(\([[:word:]]+\))??!?:.+$'
+      order: 1
+    - title: Performance
+      regexp: '^.*?perf(\([[:word:]]+\))??!?:.+$'
+      order: 2
+    - title: Refactors
+      regexp: '^.*?refactor(\([[:word:]]+\))??!?:.+$'
+      order: 3
+    - title: Others
+      order: 999
+
+release:
+  github:
+    owner: Audacious-Pixel
+    name: cute-git
+  draft: false
+  prerelease: auto
+  name_template: "v{{ .Version }}"
