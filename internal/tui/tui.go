@@ -18,11 +18,15 @@ type Mode int
 const (
 	ModeRun Mode = iota
 	ModeCopy
+	ModeSeeRun
 )
 
 func (m Mode) String() string {
-	if m == ModeCopy {
+	switch m {
+	case ModeCopy:
 		return "COPY"
+	case ModeSeeRun:
+		return "SEE-RUN"
 	}
 	return "RUN"
 }
@@ -111,9 +115,12 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		}
 	case tea.KeyMsg:
 		if key.Matches(msg, keyTab) {
-			if m.mode == ModeRun {
+			switch m.mode {
+			case ModeRun:
 				m.mode = ModeCopy
-			} else {
+			case ModeCopy:
+				m.mode = ModeSeeRun
+			default:
 				m.mode = ModeRun
 			}
 			if m.page != nil {
@@ -223,10 +230,13 @@ func orDash(s string) string {
 
 func (m *Model) renderFooter(w int) string {
 	var modeBadge string
-	if m.mode == ModeRun {
+	switch m.mode {
+	case ModeRun:
 		modeBadge = ModeRunStyle.Render(" RUN ")
-	} else {
+	case ModeCopy:
 		modeBadge = ModeCopyStyle.Render(" COPY ")
+	case ModeSeeRun:
+		modeBadge = ModeSeeRunStyle.Render(" SEE-RUN ")
 	}
 	hint := m.page.ShortHelp()
 	if hint == "" {
@@ -246,7 +256,7 @@ func defaultHelp() string {
 	return KeyStyle.Render("q") + " quit · " +
 		KeyStyle.Render("enter") + " select · " +
 		KeyStyle.Render("esc") + " back · " +
-		KeyStyle.Render("tab") + " run/copy"
+		KeyStyle.Render("tab") + " switch mode"
 }
 
 func Run() error {

@@ -87,6 +87,27 @@ func renderCodeBlockMulti(title string, cmd string, width int) string {
 		style.Render(cmd)
 }
 
+// previewState holds a pending command (or sequence) that is waiting for
+// user confirmation in SEE-RUN mode. exec runs the actual work.
+type previewState struct {
+	cmd  string
+	exec func() (Page, tea.Cmd)
+}
+
+// renderPreview renders the SEE-RUN preview block with a "press enter to run / esc to go back" hint.
+func renderPreview(pv *previewState, width int) string {
+	if pv == nil {
+		return ""
+	}
+	return renderCodeBlockMulti("About to run:", pv.cmd, width) +
+		"\n\n" + InfoStyle.Render("Press "+KeyStyle.Render("enter")+" to run, "+KeyStyle.Render("esc")+" to go back.")
+}
+
+// previewHelp returns the standard SEE-RUN preview help line for ShortHelp().
+func previewHelp() string {
+	return KeyStyle.Render("enter") + " run · " + KeyStyle.Render("esc") + " back · " + KeyStyle.Render("tab") + " switch mode"
+}
+
 // summary renders a key/value box for a step plan.
 func summaryBox(title string, items []kv) string {
 	var lines []string

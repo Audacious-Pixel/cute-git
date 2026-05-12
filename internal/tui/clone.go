@@ -46,6 +46,8 @@ type ClonePage struct {
 	jobs     []cloneJob
 	mu       sync.Mutex
 	finished int
+
+	preview *previewState
 }
 
 func NewClonePage(parent *Model) *ClonePage {
@@ -72,6 +74,9 @@ func (p *ClonePage) SetSize(w, h int)  { p.w, p.h = w, h; p.urls.SetWidth(w/2 - 
 func (p *ClonePage) SetMode(m Mode)    { p.mode = m }
 
 func (p *ClonePage) ShortHelp() string {
+	if p.preview != nil {
+		return previewHelp()
+	}
 	switch p.step {
 	case cloneInput:
 		return KeyStyle.Render("ctrl+d") + " continue · " + KeyStyle.Render("esc") + " back"
@@ -106,6 +111,18 @@ func (p *ClonePage) parseURLs() []string {
 func (p *ClonePage) Update(msg tea.Msg) (Page, tea.Cmd) {
 	switch msg := msg.(type) {
 	case tea.KeyMsg:
+		if p.preview != nil {
+			if key.Matches(msg, kEsc) {
+				p.preview = nil
+				return p, nil
+			}
+			if key.Matches(msg, kEnter) {
+				exec := p.preview.exec
+				p.preview = nil
+				return exec()
+			}
+			return p, nil
+		}
 		if key.Matches(msg, kEsc) {
 			if p.step == cloneInput {
 				return p, func() tea.Msg { return goBackMsg{} }
@@ -134,6 +151,19 @@ func (p *ClonePage) Update(msg tea.Msg) (Page, tea.Cmd) {
 					p.target = "."
 				}
 				if p.mode == ModeCopy {
+					return p, nil
+				}
+				if p.mode == ModeSeeRun {
+					urls := p.parseURLs()
+					cmds := make([][]string, 0, len(urls))
+					for _, u := range urls {
+						if p.target != "" && p.target != "." {
+							cmds = append(cmds, []string{"git", "clone", u, p.target})
+						} else {
+							cmds = append(cmds, []string{"git", "clone", u})
+						}
+					}
+					p.preview = &previewState{cmd: git.JoinCmds(cmds), exec: p.startClones}
 					return p, nil
 				}
 				return p.startClones()
@@ -210,6 +240,9 @@ func (p *ClonePage) View() string {
 }
 
 func (p *ClonePage) renderLeft() string {
+	if p.preview != nil {
+		return renderPreview(p.preview, p.w/2-4)
+	}
 	switch p.step {
 	case cloneInput:
 		return LabelStyle.Render("Paste URLs (one per line)") + "\n" +

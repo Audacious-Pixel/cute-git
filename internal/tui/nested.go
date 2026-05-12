@@ -43,6 +43,8 @@ type NestedPage struct {
 	cursor   int
 	done     int
 	total    int
+
+	preview *previewState
 }
 
 func NewNestedPage(parent *Model) *NestedPage {
@@ -69,6 +71,9 @@ func (p *NestedPage) SetSize(w, h int)  { p.w, p.h = w, h }
 func (p *NestedPage) SetMode(m Mode)    { p.mode = m }
 
 func (p *NestedPage) ShortHelp() string {
+	if p.preview != nil {
+		return previewHelp()
+	}
 	switch p.step {
 	case nstList:
 		base := KeyStyle.Render("space") + " toggle · " + KeyStyle.Render("a") + " all · " + KeyStyle.Render("enter") + " " + p.modeVerb() + " · " + KeyStyle.Render("esc") + " back"
@@ -101,6 +106,18 @@ func (p *NestedPage) Update(msg tea.Msg) (Page, tea.Cmd) {
 		}
 		return p, nil
 	case tea.KeyMsg:
+		if p.preview != nil {
+			if key.Matches(msg, kEsc) {
+				p.preview = nil
+				return p, nil
+			}
+			if key.Matches(msg, kEnter) {
+				exec := p.preview.exec
+				p.preview = nil
+				return exec()
+			}
+			return p, nil
+		}
 		if key.Matches(msg, kEsc) {
 			return p, func() tea.Msg { return goBackMsg{} }
 		}
@@ -155,24 +172,36 @@ func (p *NestedPage) updateList(msg tea.KeyMsg) (Page, tea.Cmd) {
 		if len(picked) == 0 {
 			return p, nil
 		}
-		p.step = nstRunning
-		p.total = len(picked) * 2 // rm + add per dir
-		p.log.Clear()
-		cmds := make([]tea.Cmd, 0, len(picked)*2)
+		var cmdLines []string
 		for _, idx := range picked {
-			d := p.dirs[idx]
-			i := idx
-			cmds = append(cmds, func() tea.Msg {
-				r := git.RunRaw("rm", "-rf", d+"/.git")
-				return nstStepMsg{idx: i, op: "rm", out: r.Output, ok: r.OK()}
-			})
-			cmds = append(cmds, func() tea.Msg {
-				r := git.Run("add", d)
-				return nstStepMsg{idx: i, op: "git add", out: r.Output, ok: r.OK()}
-			})
-			p.log.Append(LogStep, "rm -rf "+d+"/.git && git add "+d)
+			cmdLines = append(cmdLines, "rm -rf "+p.dirs[idx]+"/.git && git add "+p.dirs[idx])
 		}
-		return p, tea.Sequence(cmds...)
+		cmdStr := strings.Join(cmdLines, "\n")
+		exec := func() (Page, tea.Cmd) {
+			p.step = nstRunning
+			p.total = len(picked) * 2 // rm + add per dir
+			p.log.Clear()
+			cmds := make([]tea.Cmd, 0, len(picked)*2)
+			for _, idx := range picked {
+				d := p.dirs[idx]
+				i := idx
+				cmds = append(cmds, func() tea.Msg {
+					r := git.RunRaw("rm", "-rf", d+"/.git")
+					return nstStepMsg{idx: i, op: "rm", out: r.Output, ok: r.OK()}
+				})
+				cmds = append(cmds, func() tea.Msg {
+					r := git.Run("add", d)
+					return nstStepMsg{idx: i, op: "git add", out: r.Output, ok: r.OK()}
+				})
+				p.log.Append(LogStep, "rm -rf "+d+"/.git && git add "+d)
+			}
+			return p, tea.Sequence(cmds...)
+		}
+		if p.mode == ModeSeeRun {
+			p.preview = &previewState{cmd: cmdStr, exec: exec}
+			return p, nil
+		}
+		return exec()
 	}
 	return p, nil
 }
@@ -195,6 +224,9 @@ func (p *NestedPage) View() string {
 }
 
 func (p *NestedPage) renderLeft() string {
+	if p.preview != nil {
+		return renderPreview(p.preview, p.w/2-4)
+	}
 	switch p.step {
 	case nstLoading:
 		return InfoStyle.Render("Scanning for nested .git directories…")

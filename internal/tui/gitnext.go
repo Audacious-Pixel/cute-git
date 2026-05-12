@@ -62,6 +62,8 @@ type GitNextPage struct {
 	folder        string
 	finished      bool
 	failed        bool
+
+	previewing bool
 }
 
 func NewGitNextPage(parent *Model) *GitNextPage {
@@ -92,9 +94,15 @@ func (p *GitNextPage) ShortHelp() string {
 		return KeyStyle.Render("enter") + " next · " + KeyStyle.Render("esc") + " back"
 	case gnConfirm:
 		if p.mode == ModeCopy {
-			return KeyStyle.Render("esc") + " back · " + KeyStyle.Render("tab") + " switch to run"
+			return KeyStyle.Render("esc") + " back · " + KeyStyle.Render("tab") + " switch mode"
 		}
-		return KeyStyle.Render("enter") + " run · " + KeyStyle.Render("esc") + " back · " + KeyStyle.Render("tab") + " switch to copy"
+		if p.mode == ModeSeeRun && p.previewing {
+			return KeyStyle.Render("enter") + " run · " + KeyStyle.Render("esc") + " back · " + KeyStyle.Render("tab") + " switch mode"
+		}
+		if p.mode == ModeSeeRun {
+			return KeyStyle.Render("enter") + " preview · " + KeyStyle.Render("esc") + " back · " + KeyStyle.Render("tab") + " switch mode"
+		}
+		return KeyStyle.Render("enter") + " run · " + KeyStyle.Render("esc") + " back · " + KeyStyle.Render("tab") + " switch mode"
 	case gnRunning:
 		return KeyStyle.Render("esc") + " back"
 	case gnDone:
@@ -137,6 +145,10 @@ func (p *GitNextPage) Update(msg tea.Msg) (Page, tea.Cmd) {
 	switch msg := msg.(type) {
 	case tea.KeyMsg:
 		if key.Matches(msg, kEsc) {
+			if p.previewing {
+				p.previewing = false
+				return p, nil
+			}
 			if p.step == gnPath || p.step == gnDone {
 				return p, func() tea.Msg { return goBackMsg{} }
 			}
@@ -280,13 +292,18 @@ func (p *GitNextPage) updateConfirm(msg tea.KeyMsg) (Page, tea.Cmd) {
 	if p.mode == ModeCopy {
 		return p, nil
 	}
-	if key.Matches(msg, kEnter) {
-		p.step = gnRunning
-		p.log.Clear()
-		p.log.Append(LogStep, "git add "+p.folder)
-		return p, runGit(execAdd, "add", p.folder)
+	if !key.Matches(msg, kEnter) {
+		return p, nil
 	}
-	return p, nil
+	if p.mode == ModeSeeRun && !p.previewing {
+		p.previewing = true
+		return p, nil
+	}
+	p.step = gnRunning
+	p.previewing = false
+	p.log.Clear()
+	p.log.Append(LogStep, "git add "+p.folder)
+	return p, runGit(execAdd, "add", p.folder)
 }
 
 func (p *GitNextPage) handleStepResult(msg runStepMsg) (Page, tea.Cmd) {
@@ -411,8 +428,17 @@ func (p *GitNextPage) renderConfirm() string {
 		cmd := git.JoinCmds(p.plan())
 		return box + "\n\n" + renderCodeBlockMulti("Run this:", cmd, p.w/2-4)
 	}
+	if p.step == gnConfirm && p.previewing {
+		cmd := git.JoinCmds(p.plan())
+		return box + "\n\n" + renderCodeBlockMulti("About to run:", cmd, p.w/2-4) +
+			"\n\n" + lipgloss.NewStyle().Foreground(ColorCyan).Render("Press "+KeyStyle.Render("enter")+" to run, "+KeyStyle.Render("esc")+" to go back.")
+	}
 	if p.step == gnConfirm {
-		return box + "\n\n" + lipgloss.NewStyle().Foreground(ColorCyan).Render("Press "+KeyStyle.Render("enter")+" to execute.")
+		hint := "Press " + KeyStyle.Render("enter") + " to execute."
+		if p.mode == ModeSeeRun {
+			hint = "Press " + KeyStyle.Render("enter") + " to preview the command before running."
+		}
+		return box + "\n\n" + lipgloss.NewStyle().Foreground(ColorCyan).Render(hint)
 	}
 	if p.step == gnDone {
 		if p.failed {

@@ -43,8 +43,9 @@ type PullPage struct {
 	useRebase  bool
 	optsCur    int // 0=stash 1=rebase 2=continue
 
-	failed   bool
-	finished bool
+	failed     bool
+	finished   bool
+	previewing bool
 }
 
 func NewPullPage(parent *Model) *PullPage {
@@ -66,9 +67,15 @@ func (p *PullPage) ShortHelp() string {
 	switch p.step {
 	case pullConfirm:
 		if p.mode == ModeCopy {
-			return KeyStyle.Render("esc") + " back · " + KeyStyle.Render("tab") + " switch to run"
+			return KeyStyle.Render("esc") + " back · " + KeyStyle.Render("tab") + " switch mode"
 		}
-		return KeyStyle.Render("enter") + " run · " + KeyStyle.Render("esc") + " back · " + KeyStyle.Render("tab") + " switch to copy"
+		if p.mode == ModeSeeRun && p.previewing {
+			return KeyStyle.Render("enter") + " run · " + KeyStyle.Render("esc") + " back · " + KeyStyle.Render("tab") + " switch mode"
+		}
+		if p.mode == ModeSeeRun {
+			return KeyStyle.Render("enter") + " preview · " + KeyStyle.Render("esc") + " back · " + KeyStyle.Render("tab") + " switch mode"
+		}
+		return KeyStyle.Render("enter") + " run · " + KeyStyle.Render("esc") + " back · " + KeyStyle.Render("tab") + " switch mode"
 	case pullDone:
 		return KeyStyle.Render("enter") + " menu · " + KeyStyle.Render("esc") + " back"
 	}
@@ -95,6 +102,10 @@ func (p *PullPage) Update(msg tea.Msg) (Page, tea.Cmd) {
 	switch msg := msg.(type) {
 	case tea.KeyMsg:
 		if key.Matches(msg, kEsc) {
+			if p.previewing {
+				p.previewing = false
+				return p, nil
+			}
 			switch p.step {
 			case pullChooseBranch, pullDone:
 				return p, func() tea.Msg { return goBackMsg{} }
@@ -175,11 +186,17 @@ func (p *PullPage) Update(msg tea.Msg) (Page, tea.Cmd) {
 			if p.mode == ModeCopy {
 				return p, nil
 			}
-			if key.Matches(msg, kEnter) {
-				p.step = pullRunning
-				p.log.Clear()
-				return p, p.startRun()
+			if !key.Matches(msg, kEnter) {
+				return p, nil
 			}
+			if p.mode == ModeSeeRun && !p.previewing {
+				p.previewing = true
+				return p, nil
+			}
+			p.step = pullRunning
+			p.previewing = false
+			p.log.Clear()
+			return p, p.startRun()
 		case pullDone:
 			if key.Matches(msg, kEnter) {
 				return p, func() tea.Msg { return goBackMsg{} }
@@ -277,8 +294,16 @@ func (p *PullPage) renderLeft() string {
 		if p.mode == ModeCopy && p.step == pullConfirm {
 			return box + "\n\n" + renderCodeBlockMulti("Run:", git.JoinCmds(p.plan()), p.w/2-4)
 		}
+		if p.step == pullConfirm && p.previewing {
+			return box + "\n\n" + renderCodeBlockMulti("About to run:", git.JoinCmds(p.plan()), p.w/2-4) +
+				"\n\n" + InfoStyle.Render("Press "+KeyStyle.Render("enter")+" to run, "+KeyStyle.Render("esc")+" to go back.")
+		}
 		if p.step == pullConfirm {
-			return box + "\n\n" + InfoStyle.Render("Press "+KeyStyle.Render("enter")+" to run.")
+			hint := "Press " + KeyStyle.Render("enter") + " to run."
+			if p.mode == ModeSeeRun {
+				hint = "Press " + KeyStyle.Render("enter") + " to preview the command before running."
+			}
+			return box + "\n\n" + InfoStyle.Render(hint)
 		}
 		if p.step == pullDone {
 			if p.failed {

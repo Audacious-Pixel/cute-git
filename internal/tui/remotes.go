@@ -39,12 +39,14 @@ type RemotesPage struct {
 	menuCur  int
 	menuOpts []string
 
-	remotes  []git.Remote
-	pickCur  int
-	picked   string
+	remotes []git.Remote
+	pickCur int
+	picked  string
 
 	nameInput textinput.Model
 	urlInput  textinput.Model
+
+	preview *previewState
 }
 
 func NewRemotesPage(parent *Model) *RemotesPage {
@@ -69,6 +71,9 @@ func (p *RemotesPage) SetSize(w, h int)  { p.w, p.h = w, h }
 func (p *RemotesPage) SetMode(m Mode)    { p.mode = m }
 
 func (p *RemotesPage) ShortHelp() string {
+	if p.preview != nil {
+		return previewHelp()
+	}
 	switch p.step {
 	case rmMenu, rmShow, rmPickForURL, rmPickForRemove:
 		return KeyStyle.Render("↑/↓") + " · " + KeyStyle.Render("enter") + " · " + KeyStyle.Render("esc") + " back"
@@ -95,6 +100,18 @@ func (p *RemotesPage) Update(msg tea.Msg) (Page, tea.Cmd) {
 		p.remotes = msg.list
 		return p, nil
 	case tea.KeyMsg:
+		if p.preview != nil {
+			if key.Matches(msg, kEsc) {
+				p.preview = nil
+				return p, nil
+			}
+			if key.Matches(msg, kEnter) {
+				exec := p.preview.exec
+				p.preview = nil
+				return exec()
+			}
+			return p, nil
+		}
 		if key.Matches(msg, kEsc) {
 			if p.step == rmMenu || p.step == rmDone {
 				return p, func() tea.Msg { return goBackMsg{} }
@@ -242,11 +259,19 @@ func (p *RemotesPage) updatePick(msg tea.KeyMsg, next rmStep) (Page, tea.Cmd) {
 }
 
 func (p *RemotesPage) run(action string, args ...string) (Page, tea.Cmd) {
-	p.step = rmRunning
-	p.log.Clear()
 	gitArgs := append([]string{"remote", action}, args...)
-	p.log.Append(LogStep, "git "+strings.Join(gitArgs, " "))
-	return p, runGit(1, gitArgs...)
+	cmdStr := "git " + strings.Join(gitArgs, " ")
+	exec := func() (Page, tea.Cmd) {
+		p.step = rmRunning
+		p.log.Clear()
+		p.log.Append(LogStep, cmdStr)
+		return p, runGit(1, gitArgs...)
+	}
+	if p.mode == ModeSeeRun {
+		p.preview = &previewState{cmd: cmdStr, exec: exec}
+		return p, nil
+	}
+	return exec()
 }
 
 func (p *RemotesPage) View() string {
@@ -287,6 +312,9 @@ func padRight(s string, n int) string {
 }
 
 func (p *RemotesPage) renderLeft() string {
+	if p.preview != nil {
+		return renderPreview(p.preview, p.w/2-4)
+	}
 	switch p.step {
 	case rmMenu:
 		header := LabelStyle.Render("Current remotes") + "\n" + p.renderRemotesTable() + "\n\n"

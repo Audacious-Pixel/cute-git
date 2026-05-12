@@ -45,6 +45,8 @@ type SettingsPage struct {
 	emailInput textinput.Model
 
 	configText string
+
+	preview *previewState
 }
 
 func NewSettingsPage(parent *Model) *SettingsPage {
@@ -70,6 +72,9 @@ func (p *SettingsPage) SetSize(w, h int)  { p.w, p.h = w, h }
 func (p *SettingsPage) SetMode(m Mode)    { p.mode = m }
 
 func (p *SettingsPage) ShortHelp() string {
+	if p.preview != nil {
+		return previewHelp()
+	}
 	switch p.step {
 	case sMenu:
 		return KeyStyle.Render("↑/↓") + " · " + KeyStyle.Render("enter") + " · " + KeyStyle.Render("esc") + " back"
@@ -95,6 +100,18 @@ func (p *SettingsPage) Update(msg tea.Msg) (Page, tea.Cmd) {
 		p.configText = msg.text
 		return p, nil
 	case tea.KeyMsg:
+		if p.preview != nil {
+			if key.Matches(msg, kEsc) {
+				p.preview = nil
+				return p, nil
+			}
+			if key.Matches(msg, kEnter) {
+				exec := p.preview.exec
+				p.preview = nil
+				return exec()
+			}
+			return p, nil
+		}
 		if key.Matches(msg, kEsc) {
 			if p.step == sMenu || p.step == sDone {
 				return p, func() tea.Msg { return goBackMsg{} }
@@ -233,33 +250,57 @@ func (p *SettingsPage) updateScope(msg tea.KeyMsg, next sStep) (Page, tea.Cmd) {
 }
 
 func (p *SettingsPage) runSetIdentity(name, email string) (Page, tea.Cmd) {
-	p.step = sRunning
-	p.log.Clear()
 	args1 := []string{"config", "--" + p.scope, "user.name", name}
 	args2 := []string{"config", "--" + p.scope, "user.email", email}
-	p.log.Append(LogStep, "git "+strings.Join(args1, " "))
-	p.log.Append(LogStep, "git "+strings.Join(args2, " "))
-	cmd := tea.Sequence(
-		func() tea.Msg { return runStepMsg{result: git.Run(args1...)} },
-		func() tea.Msg { return runStepMsg{result: git.Run(args2...)} },
-	)
-	return p, cmd
+	cmdStr := "git " + strings.Join(args1, " ") + " && \\\n" + "git " + strings.Join(args2, " ")
+	exec := func() (Page, tea.Cmd) {
+		p.step = sRunning
+		p.log.Clear()
+		p.log.Append(LogStep, "git "+strings.Join(args1, " "))
+		p.log.Append(LogStep, "git "+strings.Join(args2, " "))
+		cmd := tea.Sequence(
+			func() tea.Msg { return runStepMsg{result: git.Run(args1...)} },
+			func() tea.Msg { return runStepMsg{result: git.Run(args2...)} },
+		)
+		return p, cmd
+	}
+	if p.mode == ModeSeeRun {
+		p.preview = &previewState{cmd: cmdStr, exec: exec}
+		return p, nil
+	}
+	return exec()
 }
 
 func (p *SettingsPage) runAliasInstall() (Page, tea.Cmd) {
-	p.step = sRunning
-	p.log.Clear()
 	args := []string{"config", "--" + p.scope, "alias.next", gitNextAliasBody}
-	p.log.Append(LogStep, "git config --"+p.scope+" alias.next …")
-	return p, runGit(1, args...)
+	cmdStr := "git config --" + p.scope + " alias.next \"" + gitNextAliasBody + "\""
+	exec := func() (Page, tea.Cmd) {
+		p.step = sRunning
+		p.log.Clear()
+		p.log.Append(LogStep, "git config --"+p.scope+" alias.next …")
+		return p, runGit(1, args...)
+	}
+	if p.mode == ModeSeeRun {
+		p.preview = &previewState{cmd: cmdStr, exec: exec}
+		return p, nil
+	}
+	return exec()
 }
 
 func (p *SettingsPage) runAliasRemove() (Page, tea.Cmd) {
-	p.step = sRunning
-	p.log.Clear()
 	args := []string{"config", "--" + p.scope, "--unset", "alias.next"}
-	p.log.Append(LogStep, "git "+strings.Join(args, " "))
-	return p, runGit(1, args...)
+	cmdStr := "git " + strings.Join(args, " ")
+	exec := func() (Page, tea.Cmd) {
+		p.step = sRunning
+		p.log.Clear()
+		p.log.Append(LogStep, cmdStr)
+		return p, runGit(1, args...)
+	}
+	if p.mode == ModeSeeRun {
+		p.preview = &previewState{cmd: cmdStr, exec: exec}
+		return p, nil
+	}
+	return exec()
 }
 
 func (p *SettingsPage) View() string {
@@ -270,6 +311,9 @@ func (p *SettingsPage) View() string {
 }
 
 func (p *SettingsPage) renderLeft() string {
+	if p.preview != nil {
+		return renderPreview(p.preview, p.w/2-4)
+	}
 	switch p.step {
 	case sMenu:
 		return renderChoice("Settings", p.menuOpts, p.menuCur)

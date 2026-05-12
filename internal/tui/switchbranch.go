@@ -87,6 +87,9 @@ type SwitchPage struct {
 	stashOpts []string
 	stashed   bool // true after we stashed and should pop
 	popAfter  bool // true if the user chose stash+pop
+	willStash bool // true if the plan starts with a stash push
+
+	preview *previewState
 }
 
 func NewSwitchPage(parent *Model) *SwitchPage {
@@ -104,14 +107,14 @@ func (p *SwitchPage) SetSize(w, h int)  { p.w, p.h = w, h }
 func (p *SwitchPage) SetMode(m Mode)    { p.mode = m }
 
 func (p *SwitchPage) ShortHelp() string {
+	if p.preview != nil {
+		return previewHelp()
+	}
 	switch p.step {
 	case swList:
 		base := KeyStyle.Render("↑/↓") + " choose · " + KeyStyle.Render("enter") + " switch · " +
 			KeyStyle.Render("c") + " create-from-remote · " + KeyStyle.Render("esc") + " back"
-		if p.mode == ModeCopy {
-			return base + " · " + KeyStyle.Render("tab") + " run"
-		}
-		return base + " · " + KeyStyle.Render("tab") + " copy"
+		return base + " · " + KeyStyle.Render("tab") + " switch mode"
 	case swDone:
 		return KeyStyle.Render("enter") + " menu · " + KeyStyle.Render("esc") + " back"
 	}
@@ -130,6 +133,18 @@ func (p *SwitchPage) Update(msg tea.Msg) (Page, tea.Cmd) {
 		p.step = swList
 		return p, nil
 	case tea.KeyMsg:
+		if p.preview != nil {
+			if key.Matches(msg, kEsc) {
+				p.preview = nil
+				return p, nil
+			}
+			if key.Matches(msg, kEnter) {
+				exec := p.preview.exec
+				p.preview = nil
+				return exec()
+			}
+			return p, nil
+		}
 		if key.Matches(msg, kEsc) {
 			if p.step == swList || p.step == swDone {
 				return p, func() tea.Msg { return goBackMsg{} }
@@ -203,11 +218,8 @@ func (p *SwitchPage) updateDirty(msg tea.KeyMsg) (Page, tea.Cmd) {
 			return p, nil
 		}
 		p.popAfter = p.stashCur == 0
-		// stash first
-		p.step = swRunning
-		p.log.Clear()
-		p.log.Append(LogStep, "git stash push -m \"cute-git auto-stash\"")
-		return p, runGit(swExecStash, "stash", "push", "-m", "cute-git auto-stash")
+		p.willStash = true
+		return p.maybePreviewThenStart()
 	}
 	return p, nil
 }
@@ -221,6 +233,50 @@ func (p *SwitchPage) beginSwitch() (Page, tea.Cmd) {
 	if dirty {
 		p.step = swDirtyChoice
 		return p, nil
+	}
+	p.willStash = false
+	p.popAfter = false
+	return p.maybePreviewThenStart()
+}
+
+func (p *SwitchPage) plan() []string {
+	var out []string
+	if p.willStash {
+		out = append(out, `git stash push -m "cute-git auto-stash"`)
+	}
+	if p.createNew {
+		local := strings.TrimPrefix(p.target.name, "origin/")
+		out = append(out, "git switch -c "+local+" --track "+p.target.name)
+	} else {
+		tgt := p.target.name
+		if p.target.remote {
+			tgt = strings.TrimPrefix(p.target.name, "origin/")
+		}
+		out = append(out, "git switch "+tgt)
+	}
+	if p.popAfter {
+		out = append(out, "git stash pop")
+	}
+	return out
+}
+
+func (p *SwitchPage) maybePreviewThenStart() (Page, tea.Cmd) {
+	if p.mode == ModeSeeRun {
+		p.preview = &previewState{
+			cmd:  strings.Join(p.plan(), " && \\\n"),
+			exec: p.startChain,
+		}
+		return p, nil
+	}
+	return p.startChain()
+}
+
+func (p *SwitchPage) startChain() (Page, tea.Cmd) {
+	if p.willStash {
+		p.step = swRunning
+		p.log.Clear()
+		p.log.Append(LogStep, `git stash push -m "cute-git auto-stash"`)
+		return p, runGit(swExecStash, "stash", "push", "-m", "cute-git auto-stash")
 	}
 	return p.startSwitch()
 }
@@ -278,6 +334,9 @@ func (p *SwitchPage) View() string {
 }
 
 func (p *SwitchPage) renderLeft() string {
+	if p.preview != nil {
+		return renderPreview(p.preview, p.w/2-4)
+	}
 	switch p.step {
 	case swLoading:
 		return InfoStyle.Render("Fetching branches…")

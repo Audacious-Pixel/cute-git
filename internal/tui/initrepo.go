@@ -54,7 +54,8 @@ type InitPage struct {
 	commitMsg string
 	addReadme bool
 
-	failed bool
+	failed     bool
+	previewing bool
 }
 
 func NewInitPage(parent *Model) *InitPage {
@@ -82,9 +83,15 @@ func (p *InitPage) ShortHelp() string {
 		return KeyStyle.Render("↑/↓") + " · " + KeyStyle.Render("enter") + " next · " + KeyStyle.Render("esc") + " back"
 	case initConfirm:
 		if p.mode == ModeCopy {
-			return KeyStyle.Render("esc") + " back · " + KeyStyle.Render("tab") + " switch to run"
+			return KeyStyle.Render("esc") + " back · " + KeyStyle.Render("tab") + " switch mode"
 		}
-		return KeyStyle.Render("enter") + " run · " + KeyStyle.Render("esc") + " back · " + KeyStyle.Render("tab") + " switch to copy"
+		if p.mode == ModeSeeRun && p.previewing {
+			return KeyStyle.Render("enter") + " run · " + KeyStyle.Render("esc") + " back · " + KeyStyle.Render("tab") + " switch mode"
+		}
+		if p.mode == ModeSeeRun {
+			return KeyStyle.Render("enter") + " preview · " + KeyStyle.Render("esc") + " back · " + KeyStyle.Render("tab") + " switch mode"
+		}
+		return KeyStyle.Render("enter") + " run · " + KeyStyle.Render("esc") + " back · " + KeyStyle.Render("tab") + " switch mode"
 	case initDone:
 		return KeyStyle.Render("enter") + " menu · " + KeyStyle.Render("esc") + " back"
 	}
@@ -121,6 +128,10 @@ func (p *InitPage) Update(msg tea.Msg) (Page, tea.Cmd) {
 	switch msg := msg.(type) {
 	case tea.KeyMsg:
 		if key.Matches(msg, kEsc) {
+			if p.previewing {
+				p.previewing = false
+				return p, nil
+			}
 			if p.step == initURLInput || p.step == initDone {
 				return p, func() tea.Msg { return goBackMsg{} }
 			}
@@ -188,23 +199,30 @@ func (p *InitPage) Update(msg tea.Msg) (Page, tea.Cmd) {
 			if p.mode == ModeCopy {
 				return p, nil
 			}
-			if key.Matches(msg, kEnter) {
-				p.log.Clear()
-				if !gitIdentityConfigured() {
-					p.log.Append(LogError, "git user.name and user.email are not set")
-					p.log.Append(LogInfo, "Set your identity first, then retry:")
-					p.log.Append(LogInfo, "  • In cute-git: Settings → Set user.name and user.email")
-					p.log.Append(LogInfo, "  • Or manually:")
-					p.log.Append(LogInfo, "      git config --global user.name \"Your Name\"")
-					p.log.Append(LogInfo, "      git config --global user.email \"you@example.com\"")
-					p.failed = true
-					p.step = initDone
-					return p, nil
-				}
-				p.step = initRunning
-				p.log.Append(LogStep, "git init -b "+p.branch)
-				return p, runGit(iExecInit, "init", "-b", p.branch)
+			if !key.Matches(msg, kEnter) {
+				return p, nil
 			}
+			if p.mode == ModeSeeRun && !p.previewing {
+				p.previewing = true
+				return p, nil
+			}
+			p.log.Clear()
+			if !gitIdentityConfigured() {
+				p.log.Append(LogError, "git user.name and user.email are not set")
+				p.log.Append(LogInfo, "Set your identity first, then retry:")
+				p.log.Append(LogInfo, "  • In cute-git: Settings → Set user.name and user.email")
+				p.log.Append(LogInfo, "  • Or manually:")
+				p.log.Append(LogInfo, "      git config --global user.name \"Your Name\"")
+				p.log.Append(LogInfo, "      git config --global user.email \"you@example.com\"")
+				p.failed = true
+				p.previewing = false
+				p.step = initDone
+				return p, nil
+			}
+			p.step = initRunning
+			p.previewing = false
+			p.log.Append(LogStep, "git init -b "+p.branch)
+			return p, runGit(iExecInit, "init", "-b", p.branch)
 		case initDone:
 			if key.Matches(msg, kEnter) {
 				return p, func() tea.Msg { return goBackMsg{} }
@@ -379,8 +397,16 @@ func (p *InitPage) renderLeft() string {
 		if p.mode == ModeCopy && p.step == initConfirm {
 			return box + "\n\n" + renderCodeBlockMulti("Run this:", p.copyCommand(), p.w/2-4)
 		}
+		if p.step == initConfirm && p.previewing {
+			return box + "\n\n" + renderCodeBlockMulti("About to run:", p.copyCommand(), p.w/2-4) +
+				"\n\n" + InfoStyle.Render("Press "+KeyStyle.Render("enter")+" to run, "+KeyStyle.Render("esc")+" to go back.")
+		}
 		if p.step == initConfirm {
-			return box + "\n\n" + InfoStyle.Render("Press "+KeyStyle.Render("enter")+" to run.")
+			hint := "Press " + KeyStyle.Render("enter") + " to run."
+			if p.mode == ModeSeeRun {
+				hint = "Press " + KeyStyle.Render("enter") + " to preview the command before running."
+			}
+			return box + "\n\n" + InfoStyle.Render(hint)
 		}
 		if p.step == initDone {
 			if p.failed {

@@ -19,6 +19,7 @@ cute-git wraps the handful of git commands you actually run every day — commit
 | 🔧 Fix Nested .git  | Detect and remove nested `.git` folders                               |
 | 🔗 Remotes          | Show, add, change, or remove git remotes                              |
 | 🚀 Fix Upstream     | Set the current branch's upstream to `origin/<branch>`                |
+| 🔖 Bump Version     | Commit, tag `vX.Y.Z`, and push the branch + tag in one go             |
 | 🧰 Settings         | Configure git user identity and install the `git next` alias          |
 
 Every screen has two modes:

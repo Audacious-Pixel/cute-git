@@ -7,12 +7,13 @@ import (
 )
 
 type UpstreamPage struct {
-	parent *Model
-	mode   Mode
-	w, h   int
-	log    *Log
-	branch string
-	ran    bool
+	parent     *Model
+	mode       Mode
+	w, h       int
+	log        *Log
+	branch     string
+	ran        bool
+	previewing bool
 }
 
 func NewUpstreamPage(parent *Model) *UpstreamPage {
@@ -30,11 +31,20 @@ func (p *UpstreamPage) SetMode(m Mode)    { p.mode = m }
 
 func (p *UpstreamPage) ShortHelp() string {
 	if p.mode == ModeCopy {
-		return KeyStyle.Render("esc") + " back · " + KeyStyle.Render("tab") + " switch to run"
+		return KeyStyle.Render("esc") + " back · " + KeyStyle.Render("tab") + " switch mode"
+	}
+	if p.ran {
+		return KeyStyle.Render("esc") + " back"
+	}
+	if p.mode == ModeSeeRun && p.previewing {
+		return KeyStyle.Render("enter") + " run · " + KeyStyle.Render("esc") + " back · " + KeyStyle.Render("tab") + " switch mode"
+	}
+	if p.mode == ModeSeeRun {
+		return KeyStyle.Render("enter") + " preview · " + KeyStyle.Render("esc") + " back · " + KeyStyle.Render("tab") + " switch mode"
 	}
 	return KeyStyle.Render("enter") + " run · " +
 		KeyStyle.Render("esc") + " back · " +
-		KeyStyle.Render("tab") + " switch to copy"
+		KeyStyle.Render("tab") + " switch mode"
 }
 
 func (p *UpstreamPage) command() []string {
@@ -45,13 +55,22 @@ func (p *UpstreamPage) Update(msg tea.Msg) (Page, tea.Cmd) {
 	switch msg := msg.(type) {
 	case tea.KeyMsg:
 		if key.Matches(msg, kEsc) {
+			if p.previewing {
+				p.previewing = false
+				return p, nil
+			}
 			return p, func() tea.Msg { return goBackMsg{} }
 		}
 		if key.Matches(msg, kEnter) {
 			if p.mode == ModeCopy || p.ran {
 				return p, nil
 			}
+			if p.mode == ModeSeeRun && !p.previewing {
+				p.previewing = true
+				return p, nil
+			}
 			p.ran = true
+			p.previewing = false
 			p.log.Append(LogStep, "git push -u origin "+p.branch)
 			return p, runGit(0, "push", "-u", "origin", p.branch)
 		}
@@ -70,13 +89,19 @@ func (p *UpstreamPage) Update(msg tea.Msg) (Page, tea.Cmd) {
 
 func (p *UpstreamPage) View() string {
 	var content string
-	if p.mode == ModeCopy {
-		content = renderCodeBlockMulti("Command to set upstream:", "git push -u origin "+p.branch, p.w/2-4)
-	} else {
-		intro := lipgloss.NewStyle().Foreground(ColorFG).Render(
-			"Press " + KeyStyle.Render("enter") + " to run: ") +
-			lipgloss.NewStyle().Foreground(ColorCyan).Render("git push -u origin "+p.branch)
-		content = intro
+	cmdStr := "git push -u origin " + p.branch
+	switch {
+	case p.mode == ModeCopy:
+		content = renderCodeBlockMulti("Command to set upstream:", cmdStr, p.w/2-4)
+	case p.previewing:
+		content = renderCodeBlockMulti("About to run:", cmdStr, p.w/2-4) +
+			"\n\n" + InfoStyle.Render("Press "+KeyStyle.Render("enter")+" to run, "+KeyStyle.Render("esc")+" to go back.")
+	case p.mode == ModeSeeRun:
+		content = lipgloss.NewStyle().Foreground(ColorFG).Render("Press "+KeyStyle.Render("enter")+" to preview: ") +
+			lipgloss.NewStyle().Foreground(ColorCyan).Render(cmdStr)
+	default:
+		content = lipgloss.NewStyle().Foreground(ColorFG).Render("Press "+KeyStyle.Render("enter")+" to run: ") +
+			lipgloss.NewStyle().Foreground(ColorCyan).Render(cmdStr)
 	}
 	left := PanelStyle.Width(p.w/2 - 2).Render(content)
 	right := p.log.Render(p.w/2-2, p.h)

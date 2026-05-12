@@ -57,8 +57,9 @@ var (
 	KeyStyle = lipgloss.NewStyle().Foreground(ColorCyan).Bold(true)
 	HintStyle = lipgloss.NewStyle().Foreground(ColorDim)
 
-	ModeRunStyle  = lipgloss.NewStyle().Foreground(ColorGreen).Bold(true)
-	ModeCopyStyle = lipgloss.NewStyle().Foreground(ColorYellow).Bold(true)
+	ModeRunStyle    = lipgloss.NewStyle().Foreground(ColorGreen).Bold(true)
+	ModeCopyStyle   = lipgloss.NewStyle().Foreground(ColorYellow).Bold(true)
+	ModeSeeRunStyle = lipgloss.NewStyle().Foreground(ColorCyan).Bold(true)
 
 	SuccessStyle = lipgloss.NewStyle().Foreground(ColorGreen)
 	ErrorStyle   = lipgloss.NewStyle().Foreground(ColorRed)

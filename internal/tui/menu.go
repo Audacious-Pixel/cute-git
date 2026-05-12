@@ -36,6 +36,7 @@ func NewMenuPage(parent *Model) *MenuPage {
 			{"🔧", "Fix Nested .git", "Detect and remove nested .git folders", func(p *Model) Page { return NewNestedPage(p) }},
 			{"🔗", "Remotes", "Show, add, change, or remove git remotes", func(p *Model) Page { return NewRemotesPage(p) }},
 			{"🚀", "Fix Upstream", "Set the current branch's upstream to origin/<branch>", func(p *Model) Page { return NewUpstreamPage(p) }},
+			{"🔖", "Bump Version", "Commit, tag vX.Y.Z, and push the branch + tag", func(p *Model) Page { return NewBumpPage(p) }},
 			{"🧰", "Settings", "Configure user identity and install the git next alias", func(p *Model) Page { return NewSettingsPage(p) }},
 			{"☕", "Buy Me a Coffee", "Support cute-git — it stays free, this just keeps it alive", func(p *Model) Page { return NewCoffeePage(p) }},
 		},
@@ -49,7 +50,7 @@ func (p *MenuPage) SetMode(m Mode)                         { p.mode = m }
 func (p *MenuPage) ShortHelp() string {
 	return KeyStyle.Render("↑/↓") + " move · " +
 		KeyStyle.Render("enter") + " select · " +
-		KeyStyle.Render("tab") + " run/copy · " +
+		KeyStyle.Render("tab") + " switch mode · " +
 		KeyStyle.Render("q") + " quit"
 }
 

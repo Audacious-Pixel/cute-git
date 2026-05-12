@@ -42,9 +42,11 @@ type StashPage struct {
 
 	pushInput textinput.Model
 
-	stashes  []git.Stash
-	listCur  int
-	action   string // pop, apply, drop
+	stashes []git.Stash
+	listCur int
+	action  string // pop, apply, drop
+
+	preview *previewState
 }
 
 func NewStashPage(parent *Model) *StashPage {
@@ -63,6 +65,9 @@ func (p *StashPage) SetSize(w, h int)  { p.w, p.h = w, h }
 func (p *StashPage) SetMode(m Mode)    { p.mode = m }
 
 func (p *StashPage) ShortHelp() string {
+	if p.preview != nil {
+		return previewHelp()
+	}
 	switch p.step {
 	case stashMenu:
 		return KeyStyle.Render("↑/↓") + " · " + KeyStyle.Render("enter") + " select · " + KeyStyle.Render("esc") + " back"
@@ -96,6 +101,18 @@ func (p *StashPage) Update(msg tea.Msg) (Page, tea.Cmd) {
 		}
 		return p, nil
 	case tea.KeyMsg:
+		if p.preview != nil {
+			if key.Matches(msg, kEsc) {
+				p.preview = nil
+				return p, nil
+			}
+			if key.Matches(msg, kEnter) {
+				exec := p.preview.exec
+				p.preview = nil
+				return exec()
+			}
+			return p, nil
+		}
 		if key.Matches(msg, kEsc) {
 			if p.step == stashMenu || p.step == stashDone {
 				return p, func() tea.Msg { return goBackMsg{} }
@@ -129,14 +146,22 @@ func (p *StashPage) Update(msg tea.Msg) (Page, tea.Cmd) {
 				if p.mode == ModeCopy {
 					return p, nil
 				}
-				p.step = stashRunning
-				p.log.Clear()
 				args := []string{"stash", "push"}
 				if msgText != "" {
 					args = append(args, "-m", msgText)
 				}
-				p.log.Append(LogStep, "git "+strings.Join(args, " "))
-				return p, runGit(stExecPush, args...)
+				cmdStr := "git " + strings.Join(args, " ")
+				exec := func() (Page, tea.Cmd) {
+					p.step = stashRunning
+					p.log.Clear()
+					p.log.Append(LogStep, cmdStr)
+					return p, runGit(stExecPush, args...)
+				}
+				if p.mode == ModeSeeRun {
+					p.preview = &previewState{cmd: cmdStr, exec: exec}
+					return p, nil
+				}
+				return exec()
 			}
 			var cmd tea.Cmd
 			p.pushInput, cmd = p.pushInput.Update(msg)
@@ -159,11 +184,19 @@ func (p *StashPage) Update(msg tea.Msg) (Page, tea.Cmd) {
 					p.action = "pop"
 					return p, nil
 				}
-				p.step = stashRunning
-				p.log.Clear()
 				ref := p.stashes[p.listCur].Ref
-				p.log.Append(LogStep, "git stash pop "+ref)
-				return p, runGit(stExecPop, "stash", "pop", ref)
+				cmdStr := "git stash pop " + ref
+				exec := func() (Page, tea.Cmd) {
+					p.step = stashRunning
+					p.log.Clear()
+					p.log.Append(LogStep, cmdStr)
+					return p, runGit(stExecPop, "stash", "pop", ref)
+				}
+				if p.mode == ModeSeeRun {
+					p.preview = &previewState{cmd: cmdStr, exec: exec}
+					return p, nil
+				}
+				return exec()
 			case key.Matches(msg, key.NewBinding(key.WithKeys("a"))):
 				if len(p.stashes) == 0 {
 					return p, nil
@@ -172,11 +205,19 @@ func (p *StashPage) Update(msg tea.Msg) (Page, tea.Cmd) {
 					p.action = "apply"
 					return p, nil
 				}
-				p.step = stashRunning
-				p.log.Clear()
 				ref := p.stashes[p.listCur].Ref
-				p.log.Append(LogStep, "git stash apply "+ref)
-				return p, runGit(stExecApply, "stash", "apply", ref)
+				cmdStr := "git stash apply " + ref
+				exec := func() (Page, tea.Cmd) {
+					p.step = stashRunning
+					p.log.Clear()
+					p.log.Append(LogStep, cmdStr)
+					return p, runGit(stExecApply, "stash", "apply", ref)
+				}
+				if p.mode == ModeSeeRun {
+					p.preview = &previewState{cmd: cmdStr, exec: exec}
+					return p, nil
+				}
+				return exec()
 			case key.Matches(msg, key.NewBinding(key.WithKeys("d"))):
 				if len(p.stashes) == 0 {
 					return p, nil
@@ -191,11 +232,19 @@ func (p *StashPage) Update(msg tea.Msg) (Page, tea.Cmd) {
 					p.step = stashListView
 					return p, nil
 				}
-				p.step = stashRunning
-				p.log.Clear()
 				ref := p.stashes[p.listCur].Ref
-				p.log.Append(LogStep, "git stash drop "+ref)
-				return p, runGit(stExecDrop, "stash", "drop", ref)
+				cmdStr := "git stash drop " + ref
+				exec := func() (Page, tea.Cmd) {
+					p.step = stashRunning
+					p.log.Clear()
+					p.log.Append(LogStep, cmdStr)
+					return p, runGit(stExecDrop, "stash", "drop", ref)
+				}
+				if p.mode == ModeSeeRun {
+					p.preview = &previewState{cmd: cmdStr, exec: exec}
+					return p, nil
+				}
+				return exec()
 			case key.Matches(msg, key.NewBinding(key.WithKeys("n", "esc"))):
 				p.step = stashListView
 			}
@@ -226,6 +275,9 @@ func (p *StashPage) View() string {
 }
 
 func (p *StashPage) renderLeft() string {
+	if p.preview != nil {
+		return renderPreview(p.preview, p.w/2-4)
+	}
 	switch p.step {
 	case stashMenu:
 		return renderChoice("Stash actions", p.menuOpts, p.menuCur)
