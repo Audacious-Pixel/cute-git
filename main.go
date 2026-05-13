@@ -38,6 +38,7 @@ func main() {
 	)
 	flag.BoolVar(&showVersion, "version", false, "print version and exit")
 	flag.BoolVar(&showVersion, "v", false, "print version and exit (shorthand)")
+	flag.BoolVar(&showVersion, "V", false, "print version and exit (uppercase shorthand)")
 	flag.BoolVar(&showHelp, "help", false, "show help and exit")
 	flag.BoolVar(&showHelp, "h", false, "show help and exit (shorthand)")
 	flag.Usage = func() { fmt.Fprint(os.Stderr, usage) }
