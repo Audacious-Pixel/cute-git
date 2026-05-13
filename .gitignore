@@ -1,0 +1,21 @@
+# GoReleaser output
+/dist/
+
+# Local builds
+/cute-git
+*.exe
+*.test
+
+# Go workspace
+go.work
+go.work.sum
+
+# Coverage / profiles
+*.out
+coverage.txt
+
+# Editor / OS
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db
